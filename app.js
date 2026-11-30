@@ -325,7 +325,7 @@
       '<button class="gcard" data-g="puzzle"><span>🧩</span><b>Yapboz</b><small>Birlikte çözün</small></button>' +
       '<button class="gcard" data-g="memory"><span>🃏</span><b>Hafıza</b><small>Sırayla eş bul</small></button>' +
       '<button class="gcard" data-g="catcher"><span>🧺</span><b>Kalp yakala</b><small>Aynı anda yarışın</small></button>' +
-      '<button class="gcard" data-g="blocks"><span>🟪</span><b>Kalpli bloklar</b><small>Sığdır, patlat</small></button></div>';
+      '<button class="gcard" data-g="blocks"><span>💎</span><b>Kalpli bloklar</b><small>Sığdır, patlat</small></button></div>';
     // ---- Kuponlar ----
     if ((C.kuponlar || []).length) h += '<div class="sec">Sevgi kuponları</div><div class="fade" id="kuponlar"></div>';
     app.innerHTML = h + tabbar();

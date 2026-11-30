@@ -328,12 +328,49 @@
     rows.forEach(function (row, r) { row.split("").forEach(function (ch, c) { if (ch === "x") cells.push([r, c]); }); });
     return { cells: cells, h: rows.length, w: rows[0].length, wt: s[1] };
   });
-  var BL_COLORS = ["#f48fb1", "#ce93d8", "#ffb74d", "#81c784", "#64b5f6", "#ff8a80", "#ffd54f"];
+  // Her renk: açık ton, koyu ton (mücevher görünümü için)
+  var BL_COLORS = [["#ff9cc2", "#e0457f"], ["#cfa9ff", "#8457ec"], ["#ffc98a", "#f0841c"], ["#94e6b2", "#27a862"],
+    ["#99d0ff", "#3a86ee"], ["#ffa596", "#e24b45"], ["#ffe485", "#eaa900"]];
+  var BL_PRAISE = ["", "", "Harika!", "Muhteşem!", "Efsane!", "İnanılmaz!"];
   function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function heartPath(c, x, y, s) {
+    c.beginPath(); c.moveTo(x, y + s * 0.35);
+    c.bezierCurveTo(x - s * 0.6, y - s * 0.1, x - s * 0.25, y - s * 0.55, x, y - s * 0.2);
+    c.bezierCurveTo(x + s * 0.25, y - s * 0.55, x + s * 0.6, y - s * 0.1, x, y + s * 0.35);
+  }
+  function rrPath(c, x, y, w, h, rad) { c.beginPath(); c.moveTo(x + rad, y); c.arcTo(x + w, y, x + w, y + h, rad); c.arcTo(x + w, y + h, x, y + h, rad); c.arcTo(x, y + h, x, y, rad); c.arcTo(x, y, x + w, y, rad); c.closePath(); }
+  // Blok görüntüsü bir kez çizilip önbellekte tutulur (her karede degrade hesaplanmaz).
+  var BL_SPRITES = {};
+  function sprite(ci, s, dpr) {
+    var key = ci + ":" + s + ":" + dpr;
+    if (BL_SPRITES[key]) return BL_SPRITES[key];
+    var cv = document.createElement("canvas"), px = Math.ceil(s * dpr);
+    cv.width = cv.height = px;
+    var c = cv.getContext("2d"); c.scale(dpr, dpr);
+    var col = BL_COLORS[ci], g = s * 0.05, r = s * 0.22, w = s - 2 * g, gr;
+    rrPath(c, g, g, w, w, r);
+    gr = c.createLinearGradient(0, g, 0, g + w); gr.addColorStop(0, col[0]); gr.addColorStop(1, col[1]);
+    c.fillStyle = gr; c.fill();
+    c.save(); rrPath(c, g, g, w, w, r); c.clip();
+    // alt gölge kenarı
+    c.fillStyle = "rgba(0,0,0,.16)"; c.fillRect(g, g + w * 0.86, w, w * 0.14);
+    // üst parlaklık
+    rrPath(c, g + w * 0.08, g + w * 0.06, w * 0.84, w * 0.42, r * 0.8);
+    gr = c.createLinearGradient(0, g, 0, g + w * 0.48); gr.addColorStop(0, "rgba(255,255,255,.62)"); gr.addColorStop(1, "rgba(255,255,255,.05)");
+    c.fillStyle = gr; c.fill();
+    c.restore();
+    // kabartma kalp
+    heartPath(c, s / 2, s * 0.56, s * 0.42); c.fillStyle = "rgba(255,255,255,.30)"; c.fill();
+    // parıltı noktası
+    c.beginPath(); c.ellipse(g + w * 0.24, g + w * 0.2, w * 0.08, w * 0.05, -0.6, 0, 7); c.fillStyle = "rgba(255,255,255,.85)"; c.fill();
+    rrPath(c, g + 0.5, g + 0.5, w - 1, w - 1, r); c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 1; c.stroke();
+    BL_SPRITES[key] = cv;
+    return cv;
+  }
 
   function blocks() {
-    lobby("blok", "Kalpli bloklar", "🟪", "Parçaları sürükleyip tahtaya yerleştir. Dolan satır ve sütunlar kalbe dönüşüp silinir. Birlikte oynarsanız aynı parçalarla yarışırsınız.", function (net) {
-      var N = 8, other = 0, otherDone = false, raf = 0, timer = 0, G;
+    lobby("blok", "Kalpli bloklar", "💎", "Parçaları sürükleyip tahtaya yerleştir. Dolan satır ve sütunlar kalbe dönüşüp patlar. Birlikte oynarsanız aynı parçalarla yarışırsınız.", function (net) {
+      var N = 8, other = 0, otherDone = false, raf = 0, timer = 0, G, started = false;
       function fresh(seed) { return { g: new Array(N * N).fill(0), t: [], s: 0, k: 0, seed: seed, over: false }; }
       function persist() { if (!net) { B.state.blok = G.over ? null : G; B.save(); } }
       function fits(sh, r, c) {
@@ -353,11 +390,15 @@
           if (G.t.some(function (p) { return canPlace(BL_SHAPES[p[0]]); })) break;
         }
         G.seed = Math.floor(rnd() * 2147483647);
+        dealT0 = performance.now();
       }
       // ---- Ekran ----
-      var cv, ctx, W, H, cell, bx, by, tc, ty, dpr, drag = null, fx = [], pops = [], css;
+      var cv, ctx, W, H, cell, bx, by, tc, ty, dpr, drag = null;
+      var fx = [], parts = [], pops = [], placedAt = {}, dealT0 = 0, shakeT0 = -1e9, banner = null, shown = 0, trayBg = "#fff";
       function screen() {
-        app.innerHTML = header("Kalpli bloklar", '<span class="vs" id="hud"></span>' + (net ? "" : '<button class="back" id="bnew" aria-label="Yeni oyun">↻</button>')) +
+        app.innerHTML = header("Kalpli bloklar", net ? "" : '<button class="back" id="bnew" aria-label="Yeni oyun">↻</button>') +
+          '<div class="bl-top"><div class="bl-box"><small>Puan</small><b id="bsc">0</b></div>' +
+          '<div class="bl-box"><small>' + (net ? esc(NET.other) : "🏆 Rekor") + '</small><b id="bbest">0</b></div></div>' +
           '<div class="blok"><canvas id="bcv"></canvas><div class="overlay" id="ov"></div></div>';
         bindBack(function () { cancelAnimationFrame(raf); clearInterval(timer); });
         var nb = app.querySelector("#bnew");
@@ -367,8 +408,8 @@
           sl(2200, function () { delete nb.dataset.sure; nb.textContent = "↻"; nb.classList.remove("sure"); });
         };
         cv = app.querySelector("#bcv"); ctx = cv.getContext("2d");
-        var st = getComputedStyle(app);
-        css = { card: st.getPropertyValue("--card").trim() || "#fff", line: st.getPropertyValue("--line").trim() || "#f6d3df", rose: st.getPropertyValue("--rose").trim() || "#ffd1df", text: st.getPropertyValue("--text").trim() || "#4a2b38" };
+        trayBg = getComputedStyle(app).getPropertyValue("--card").trim() || "#fff";
+        shown = G.s;
         size();
         cv.addEventListener("pointerdown", down); cv.addEventListener("pointermove", move);
         cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
@@ -376,32 +417,31 @@
       }
       function size() {
         dpr = window.devicePixelRatio || 1;
-        W = cv.parentNode.clientWidth; cell = Math.floor((W - 16) / N);
-        bx = Math.round((W - cell * N) / 2); by = 8;
+        W = cv.parentNode.clientWidth; cell = Math.floor((W - 28) / N);
+        bx = Math.round((W - cell * N) / 2); by = 14;
         tc = cell * 2.7; // tepsi yüksekliği
-        ty = by + cell * N + 18; H = ty + tc + 14;
+        ty = by + cell * N + 26; H = ty + tc + 10;
         cv.width = W * dpr; cv.height = H * dpr; cv.style.height = H + "px";
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
       function slotCenter(i) { return [W / 6 * (2 * i + 1), ty + tc / 2]; }
       // Tepside her parça kendi boyuna göre küçültülür.
-      function trayCell(sh) { return Math.min(cell * 0.62, (W / 3 - 12) / sh.w, (tc - 8) / sh.h); }
+      function trayCell(sh) { return Math.min(cell * 0.62, (W / 3 - 14) / sh.w, (tc - 16) / sh.h); }
       function pos(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
       // Sürüklenen parça parmağın üstünde durur ki parmak tahtayı kapatmasın.
-      function dragOrigin(d) { var sh = BL_SHAPES[G.t[d.i][0]], lift = e2lift(d); return [d.x - sh.w * cell / 2, d.y - sh.h * cell - lift]; }
-      function e2lift(d) { return d.touch ? cell * 1.1 : cell * 0.2; }
+      function dragOrigin(d) { var sh = BL_SHAPES[G.t[d.i][0]], lift = d.touch ? cell * 1.1 : cell * 0.2; return [d.x - sh.w * cell / 2, d.y - sh.h * cell - lift]; }
       function target(d) {
         var o = dragOrigin(d), sh = BL_SHAPES[G.t[d.i][0]];
         var c = Math.round((o[0] - bx) / cell), r = Math.round((o[1] - by) / cell);
         return fits(sh, r, c) ? [r, c] : null;
       }
       function down(e) {
-        if (G.over || (net && !started)) return;
+        if (G.over || !started) return;
         var p = pos(e);
-        if (p[1] < ty - 10) return;
+        if (p[1] < ty - 14) return;
         var i = Math.min(2, Math.max(0, Math.floor(p[0] / (W / 3))));
         if (!G.t[i]) return;
-        drag = { i: i, x: p[0], y: p[1], touch: e.pointerType !== "mouse" };
+        drag = { i: i, x: p[0], y: p[1], touch: e.pointerType !== "mouse", t0: performance.now() };
         try { cv.setPointerCapture(e.pointerId); } catch (x) {}
       }
       function move(e) { if (!drag) return; var p = pos(e); drag.x = p[0]; drag.y = p[1]; }
@@ -416,119 +456,188 @@
         for (c = 0; c < N; c++) { full = true; for (r = 0; r < N; r++) if (!G.g[r * N + c]) { full = false; break; } if (full) cols.push(c); }
         return [rows, cols];
       }
+      function burst(k, ci, now) {
+        var x = bx + (k % N + 0.5) * cell, y = by + (Math.floor(k / N) + 0.5) * cell;
+        for (var j = 0; j < 3; j++) {
+          var a = Math.random() * 6.283, v = 60 + Math.random() * 140;
+          parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, t0: now, life: 650 + Math.random() * 350,
+            ci: ci, heart: j === 0, s: cell * (0.22 + Math.random() * 0.2), rot: Math.random() * 6 });
+        }
+      }
       function place(i, r, c) {
         var p = G.t[i], sh = BL_SHAPES[p[0]], now = performance.now();
-        sh.cells.forEach(function (q) { G.g[(r + q[0]) * N + c + q[1]] = p[1] + 1; });
+        sh.cells.forEach(function (q) { var k = (r + q[0]) * N + c + q[1]; G.g[k] = p[1] + 1; placedAt[k] = now; });
         G.t[i] = null;
-        var L = lines(), n = L[0].length + L[1].length, gain = sh.cells.length;
+        var L = lines(), n = L[0].length + L[1].length, gain = sh.cells.length, clean = false;
         if (n) {
           var gone = {};
           L[0].forEach(function (rr) { for (var cc = 0; cc < N; cc++) gone[rr * N + cc] = 1; });
           L[1].forEach(function (cc) { for (var rr = 0; rr < N; rr++) gone[rr * N + cc] = 1; });
-          Object.keys(gone).forEach(function (k) { fx.push({ k: +k, col: G.g[k], t0: now }); G.g[k] = 0; });
+          Object.keys(gone).forEach(function (k, j) { k = +k; fx.push({ k: k, ci: G.g[k] - 1, t0: now + j * 12 }); burst(k, G.g[k] - 1, now); G.g[k] = 0; });
+          L[0].forEach(function (rr) { fx.push({ row: rr, t0: now }); });
+          L[1].forEach(function (cc) { fx.push({ col: cc, t0: now }); });
           G.k++;
           gain += 10 * n * (n + 1) / 2 + (G.k > 1 ? 10 * (G.k - 1) : 0);
-          if (G.g.every(function (v) { return !v; })) gain += 100;
-          try { navigator.vibrate && navigator.vibrate(30); } catch (x) {}
+          if (G.g.every(function (v) { return !v; })) { gain += 100; clean = true; }
+          if (n >= 2) shakeT0 = now;
+          var txt = clean ? "Tertemiz!" : BL_PRAISE[Math.min(n, 5)] || (G.k > 1 ? "Kombo ×" + G.k : "");
+          if (txt) banner = { txt: txt, sub: G.k > 1 && txt.indexOf("Kombo") < 0 ? "Kombo ×" + G.k : "", t0: now };
+          try { navigator.vibrate && navigator.vibrate(n > 1 ? [30, 40, 30] : 30); } catch (x) {}
         } else G.k = 0;
         G.s += gain;
-        pops.push({ txt: "+" + gain + (n > 1 ? "  ×" + n : "") + (G.k > 1 && n ? "  Kombo " + G.k + "!" : ""), x: bx + (c + sh.w / 2) * cell, y: by + (r + sh.h / 2) * cell, t0: now, big: n > 0 });
+        pops.push({ txt: "+" + gain, x: bx + (c + sh.w / 2) * cell, y: by + (r + sh.h / 2) * cell, t0: now, big: n > 0 });
         if (!G.t.some(Boolean)) deal();
         if (!G.t.some(function (q) { return q && canPlace(BL_SHAPES[q[0]]); })) G.over = true;
         persist();
-        if (G.over) sl(700, end);
+        if (G.over) sl(900, end);
       }
       // ---- Çizim ----
-      function rr(x, y, w, h, rad) { ctx.beginPath(); ctx.moveTo(x + rad, y); ctx.arcTo(x + w, y, x + w, y + h, rad); ctx.arcTo(x + w, y + h, x, y + h, rad); ctx.arcTo(x, y + h, x, y, rad); ctx.arcTo(x, y, x + w, y, rad); ctx.closePath(); }
-      function block(x, y, s, col, alpha) {
-        var g = Math.max(1, s * 0.06);
+      function ease(t) { t = Math.min(1, Math.max(0, t)); var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+      function blk(x, y, s, ci, alpha, scale) {
+        var sp = sprite(ci, Math.round(s), dpr), z = s * (scale || 1);
         ctx.globalAlpha = alpha == null ? 1 : alpha;
-        rr(x + g, y + g, s - 2 * g, s - 2 * g, s * 0.2); ctx.fillStyle = col; ctx.fill();
-        rr(x + g, y + g, s - 2 * g, (s - 2 * g) * 0.45, s * 0.2); ctx.fillStyle = "rgba(255,255,255,.28)"; ctx.fill();
-        rr(x + g, y + g, s - 2 * g, s - 2 * g, s * 0.2); ctx.strokeStyle = "rgba(0,0,0,.10)"; ctx.lineWidth = 1; ctx.stroke();
+        ctx.drawImage(sp, x + (s - z) / 2, y + (s - z) / 2, z, z);
         ctx.globalAlpha = 1;
       }
-      function heart(x, y, s, alpha) {
-        ctx.globalAlpha = alpha; ctx.fillStyle = "#f06c94";
-        ctx.beginPath(); ctx.moveTo(x, y + s * 0.35);
-        ctx.bezierCurveTo(x - s * 0.6, y - s * 0.1, x - s * 0.25, y - s * 0.55, x, y - s * 0.2);
-        ctx.bezierCurveTo(x + s * 0.25, y - s * 0.55, x + s * 0.6, y - s * 0.1, x, y + s * 0.35);
-        ctx.fill(); ctx.globalAlpha = 1;
-      }
+      function cellGlow(x, y, a) { rrPath(ctx, x + 2, y + 2, cell - 4, cell - 4, cell * 0.2); ctx.fillStyle = "rgba(255,255,255," + a + ")"; ctx.fill(); }
       function draw(now) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, W, H);
-        // tahta
-        rr(bx - 4, by - 4, cell * N + 8, cell * N + 8, 16); ctx.fillStyle = css.card; ctx.fill();
-        ctx.strokeStyle = css.line; ctx.lineWidth = 1; ctx.stroke();
+        var sk = now - shakeT0 < 260 ? (1 - (now - shakeT0) / 260) * 5 : 0;
+        if (sk) ctx.translate((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk);
+        // tahta çerçevesi
+        var fw = cell * N + 16, gr;
+        ctx.save(); ctx.shadowColor = "rgba(90,20,60,.35)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+        rrPath(ctx, bx - 8, by - 8, fw, fw, 20);
+        gr = ctx.createLinearGradient(0, by - 8, 0, by + fw); gr.addColorStop(0, "#5a2650"); gr.addColorStop(1, "#2f1232");
+        ctx.fillStyle = gr; ctx.fill(); ctx.restore();
+        rrPath(ctx, bx - 7.5, by - 7.5, fw - 1, fw - 1, 19.5); ctx.strokeStyle = "rgba(255,190,220,.28)"; ctx.lineWidth = 1; ctx.stroke();
         var r, c, k;
         for (r = 0; r < N; r++) for (c = 0; c < N; c++) {
-          k = r * N + c;
-          if (G.g[k]) block(bx + c * cell, by + r * cell, cell, BL_COLORS[G.g[k] - 1]);
-          else { rr(bx + c * cell + 2, by + r * cell + 2, cell - 4, cell - 4, cell * 0.18); ctx.fillStyle = css.rose; ctx.globalAlpha = 0.45; ctx.fill(); ctx.globalAlpha = 1; }
+          rrPath(ctx, bx + c * cell + 2, by + r * cell + 2, cell - 4, cell - 4, cell * 0.2);
+          ctx.fillStyle = (r + c) % 2 ? "rgba(255,255,255,.055)" : "rgba(255,255,255,.08)"; ctx.fill();
         }
-        // önizleme ve silinecek satırlar
+        // önizleme: silinecek satır ve sütunlar parlar
+        var hot = {}, tgt = null;
         if (drag) {
-          var t = target(drag), p = G.t[drag.i], sh = BL_SHAPES[p[0]];
-          if (t) {
-            sh.cells.forEach(function (q) { block(bx + (t[1] + q[1]) * cell, by + (t[0] + q[0]) * cell, cell, BL_COLORS[p[1]], 0.35); });
-            var save = G.g.slice();
-            sh.cells.forEach(function (q) { G.g[(t[0] + q[0]) * N + t[1] + q[1]] = p[1] + 1; });
+          tgt = target(drag);
+          if (tgt) {
+            var p = G.t[drag.i], sh = BL_SHAPES[p[0]], save = G.g.slice();
+            sh.cells.forEach(function (q) { G.g[(tgt[0] + q[0]) * N + tgt[1] + q[1]] = p[1] + 1; });
             var L = lines(); G.g = save;
-            ctx.fillStyle = "rgba(255,255,255,.35)";
-            L[0].forEach(function (rw) { rr(bx, by + rw * cell, cell * N, cell, cell * 0.2); ctx.fill(); });
-            L[1].forEach(function (cl) { rr(bx + cl * cell, by, cell, cell * N, cell * 0.2); ctx.fill(); });
+            L[0].forEach(function (rw) { for (var x = 0; x < N; x++) hot[rw * N + x] = 1; });
+            L[1].forEach(function (cl) { for (var y = 0; y < N; y++) hot[y * N + cl] = 1; });
           }
         }
-        // silinme efekti: blok küçülür, yerinde kalp belirir
+        var pulse = 0.5 + 0.5 * Math.sin(now / 110);
+        for (k = 0; k < N * N; k++) {
+          if (!G.g[k]) continue;
+          var x0 = bx + (k % N) * cell, y0 = by + Math.floor(k / N) * cell, sc = 1;
+          if (placedAt[k]) { var a = (now - placedAt[k]) / 260; if (a >= 1) delete placedAt[k]; else sc = 0.7 + 0.3 * ease(a); }
+          blk(x0, y0, cell, G.g[k] - 1, 1, sc);
+          if (hot[k]) cellGlow(x0, y0, 0.25 + 0.25 * pulse);
+        }
+        if (tgt) {
+          var p2 = G.t[drag.i], sh2 = BL_SHAPES[p2[0]];
+          sh2.cells.forEach(function (q) {
+            var x1 = bx + (tgt[1] + q[1]) * cell, y1 = by + (tgt[0] + q[0]) * cell;
+            blk(x1, y1, cell, p2[1], 0.4);
+            if (hot[(tgt[0] + q[0]) * N + tgt[1] + q[1]]) cellGlow(x1, y1, 0.2 + 0.2 * pulse);
+          });
+        }
+        // silinme: satır boyunca parlama, bloklar büyüyüp kaybolur
         fx = fx.filter(function (f) {
-          var a = (now - f.t0) / 380; if (a >= 1) return false;
-          var x = bx + (f.k % N) * cell, y = by + Math.floor(f.k / N) * cell, s = cell * (1 - a * 0.6);
-          block(x + (cell - s) / 2, y + (cell - s) / 2, s, BL_COLORS[f.col - 1], 1 - a);
-          heart(x + cell / 2, y + cell / 2 - a * cell * 0.4, cell * 0.55, Math.sin(a * Math.PI));
+          var a = (now - f.t0) / 420;
+          if (a < 0) { if (f.k != null) blk(bx + (f.k % N) * cell, by + Math.floor(f.k / N) * cell, cell, f.ci); return true; }
+          if (a >= 1) return false;
+          if (f.k == null) {
+            ctx.globalAlpha = (1 - a) * 0.8; ctx.fillStyle = "#fff";
+            if (f.row != null) rrPath(ctx, bx, by + f.row * cell + cell * a * 0.4, cell * N, cell * (1 - a * 0.8), cell * 0.25);
+            else rrPath(ctx, bx + f.col * cell + cell * a * 0.4, by, cell * (1 - a * 0.8), cell * N, cell * 0.25);
+            ctx.fill(); ctx.globalAlpha = 1; return true;
+          }
+          blk(bx + (f.k % N) * cell, by + Math.floor(f.k / N) * cell, cell, f.ci, 1 - a, 1 + a * 0.25);
           return true;
         });
+        // parçacıklar: kalpler ve parıltılar
+        parts = parts.filter(function (q) {
+          var a = (now - q.t0) / q.life; if (a >= 1) return false;
+          var t = (now - q.t0) / 1000, x = q.x + q.vx * t, y = q.y + q.vy * t + 380 * t * t;
+          ctx.globalAlpha = 1 - a; ctx.fillStyle = BL_COLORS[q.ci][0];
+          if (q.heart) { heartPath(ctx, x, y, q.s * 1.6); ctx.fill(); }
+          else { ctx.save(); ctx.translate(x, y); ctx.rotate(q.rot + t * 6); ctx.fillRect(-q.s / 2, -q.s / 2, q.s, q.s); ctx.restore(); }
+          ctx.globalAlpha = 1; return true;
+        });
         // tepsi
+        rrPath(ctx, 6, ty - 8, W - 12, tc + 6, 18); ctx.globalAlpha = 0.6; ctx.fillStyle = trayBg; ctx.fill(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = "rgba(240,108,148,.18)"; ctx.lineWidth = 1; ctx.stroke();
         for (var i = 0; i < 3; i++) {
           var q = G.t[i]; if (!q || (drag && drag.i === i)) continue;
           var s2 = BL_SHAPES[q[0]], ctr = slotCenter(i), ok = canPlace(s2), z2 = trayCell(s2);
-          s2.cells.forEach(function (z) { block(ctr[0] - s2.w * z2 / 2 + z[1] * z2, ctr[1] - s2.h * z2 / 2 + z[0] * z2, z2, BL_COLORS[q[1]], ok ? 1 : 0.3); });
+          var ap = ease((now - dealT0 - i * 70) / 320);
+          if (ap <= 0) continue;
+          s2.cells.forEach(function (z) {
+            blk(ctr[0] - s2.w * z2 / 2 + z[1] * z2, ctr[1] - s2.h * z2 / 2 + z[0] * z2 + (1 - ap) * 30, z2, q[1], ok ? Math.min(1, ap) : 0.28, Math.max(0.01, ap));
+          });
         }
         if (drag) {
-          var o = dragOrigin(drag), ds = BL_SHAPES[G.t[drag.i][0]], dc = BL_COLORS[G.t[drag.i][1]];
-          ds.cells.forEach(function (z) { block(o[0] + z[1] * cell, o[1] + z[0] * cell, cell, dc, 0.92); });
+          var o = dragOrigin(drag), ds = BL_SHAPES[G.t[drag.i][0]], dc = G.t[drag.i][1], ga = Math.min(1, (now - drag.t0) / 120);
+          ctx.save(); ctx.shadowColor = "rgba(60,10,40,.35)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 10;
+          ds.cells.forEach(function (z) { blk(o[0] + z[1] * cell, o[1] + z[0] * cell, cell, dc, 1, 0.8 + 0.2 * ga); });
+          ctx.restore();
         }
         // puan yazıları
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         pops = pops.filter(function (pp) {
           var a = (now - pp.t0) / 900; if (a >= 1) return false;
-          ctx.globalAlpha = 1 - a; ctx.font = "800 " + (pp.big ? 20 : 15) + "px system-ui, sans-serif";
-          ctx.lineWidth = 4; ctx.strokeStyle = css.card; ctx.strokeText(pp.txt, pp.x, pp.y - a * 30);
-          ctx.fillStyle = pp.big ? "#d9507a" : css.text; ctx.fillText(pp.txt, pp.x, pp.y - a * 30);
+          ctx.globalAlpha = 1 - a * a; ctx.font = "800 " + (pp.big ? 22 : 16) + "px Nunito, system-ui, sans-serif";
+          ctx.lineWidth = 4; ctx.strokeStyle = "rgba(47,18,50,.65)"; ctx.strokeText(pp.txt, pp.x, pp.y - a * 34);
+          ctx.fillStyle = pp.big ? "#ffe485" : "#fff"; ctx.fillText(pp.txt, pp.x, pp.y - a * 34);
           ctx.globalAlpha = 1; return true;
         });
+        // övgü yazısı
+        if (banner) {
+          var ba = (now - banner.t0) / 1100;
+          if (ba >= 1) banner = null;
+          else {
+            var bs = ease(Math.min(1, ba * 4)), cx = bx + cell * N / 2, cy = by + cell * N * 0.42;
+            ctx.save(); ctx.translate(cx, cy - ba * 14); ctx.scale(bs, bs); ctx.globalAlpha = ba > 0.75 ? (1 - ba) * 4 : 1;
+            ctx.font = "700 " + Math.round(cell * 1.05) + "px 'Dancing Script', cursive";
+            var tg = ctx.createLinearGradient(0, -cell / 2, 0, cell / 2); tg.addColorStop(0, "#fff3a6"); tg.addColorStop(1, "#ff8fb8");
+            ctx.lineWidth = 6; ctx.strokeStyle = "rgba(47,18,50,.75)"; ctx.strokeText(banner.txt, 0, 0);
+            ctx.fillStyle = tg; ctx.fillText(banner.txt, 0, 0);
+            if (banner.sub) { ctx.font = "800 " + Math.round(cell * 0.38) + "px Nunito, system-ui, sans-serif"; ctx.lineWidth = 4; ctx.strokeText(banner.sub, 0, cell * 0.72); ctx.fillStyle = "#fff"; ctx.fillText(banner.sub, 0, cell * 0.72); }
+            ctx.restore();
+          }
+        }
+        if (G.over) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); rrPath(ctx, bx - 8, by - 8, fw, fw, 20); ctx.fillStyle = "rgba(29,17,36,.35)"; ctx.fill(); }
         hud();
         raf = requestAnimationFrame(draw);
       }
       function hud() {
-        var h = app.querySelector("#hud"); if (!h) return;
-        var txt = net ? esc(myName()) + ': <b>' + G.s + '</b> · ' + esc(NET.other) + ': <b>' + other + '</b>' : '<b>' + G.s + '</b> · 🏆 ' + Math.max(B.state.blokBest || 0, G.s);
-        if (h._t !== txt) { h.innerHTML = txt; h._t = txt; }
+        // puan sayarak yükselir
+        if (shown < G.s) shown = Math.min(G.s, shown + Math.max(1, Math.ceil((G.s - shown) / 8)));
+        else shown = G.s;
+        var a = app.querySelector("#bsc"), b = app.querySelector("#bbest"); if (!a) return;
+        var vb = net ? other : Math.max(B.state.blokBest || 0, G.s);
+        if (a._v !== shown) { a.textContent = shown; a._v = shown; }
+        if (b._v !== vb) { b.textContent = vb; b._v = vb; }
       }
       // ---- Bitiş ----
-      var started = false;
       function end() {
         clearInterval(timer);
         if (net) send({ t: "final", s: G.s });
         var best = B.state.blokBest || 0, score = G.s;
-        if (score > best) { B.state.blokBest = score; }
+        if (score > best) B.state.blokBest = score;
         B.save();
         var ov = app.querySelector("#ov"); if (!ov) return;
         ov.style.display = "grid";
         function show() {
-          var res = !net ? "Yer kalmadı!<br>Puanın: " + score + (score > best ? " · Yeni rekor! 🏆" : " · Rekor: " + Math.max(best, score)) :
-            !otherDone ? "Puanın: " + score + "<br><small>" + esc(NET.other) + " bekleniyor…</small>" :
-            score === other ? "Berabere! " + score + " - " + other + " 💞" : (score > other ? "Kazandın! 🏆 " : esc(NET.other) + " kazandı! ") + score + " - " + other;
-          ov.innerHTML = '<div class="ov-card"><div class="note-title">' + res + '</div>' +
+          var head, line;
+          if (!net) { head = score > best ? "Yeni rekor!" : "Yer kalmadı"; line = score > best ? "Önceki rekor: " + best : "Rekor: " + Math.max(best, score); }
+          else if (!otherDone) { head = "Bitti!"; line = esc(NET.other) + " bekleniyor…"; }
+          else { head = score === other ? "Berabere 💞" : score > other ? "Kazandın!" : esc(NET.other) + " kazandı"; line = score + " - " + other; }
+          ov.innerHTML = '<div class="ov-card bl-end"><div class="note-title">' + head + '</div><div class="bl-big">' + score + '</div><p class="muted">' + line + '</p>' +
             (!net || NET.host ? '<button class="btn" id="again">Yeniden oyna</button>' : '<p class="muted">Yeni turu ' + esc(NET.other) + ' başlatabilir.</p>') + '</div>';
           var a = app.querySelector("#again"); if (a) a.onclick = function () { round(); };
         }
@@ -537,7 +646,7 @@
         B.hearts(ov);
       }
       function round(seed) {
-        other = 0; otherDone = false; NET.onFinalShow = null; fx = []; pops = [];
+        other = 0; otherDone = false; NET.onFinalShow = null; fx = []; parts = []; pops = []; placedAt = {}; banner = null;
         if (seed == null) seed = Math.floor(Math.random() * 2147483647);
         if (net && NET.host) send({ t: "start", seed: seed });
         G = fresh(seed); deal(); started = true;
@@ -553,7 +662,7 @@
         });
         NET.onClose = lostNote;
         if (NET.host) round(); else { app.innerHTML = header("Kalpli bloklar") + '<p class="center muted">Oyun başlıyor…</p>'; bindBack(); }
-      } else if (B.state.blok && !B.state.blok.over) { G = B.state.blok; started = true; screen(); }
+      } else if (B.state.blok && !B.state.blok.over) { G = B.state.blok; started = true; dealT0 = performance.now(); screen(); }
       else round();
     });
   }
