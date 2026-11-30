@@ -240,7 +240,7 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 
 /* Oyunlar */
 .sec { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--pink-deep); font-weight: 800; margin: 18px 4px 10px; }
-.games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.games { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .gcard { border: none; background: var(--card); border-radius: 18px; padding: 14px 6px; box-shadow: var(--shadow); display: grid; justify-items: center; gap: 2px; }
 .gcard span { font-size: 34px; }
 .gcard b { font-size: 15px; }
@@ -286,6 +286,9 @@ h1, h2, h3 { margin: 0; line-height: 1.2; }
 .overlay { position: absolute; inset: 0; display: none; place-items: center; background: rgba(255, 245, 248, .75); }
 .overlay > b { font-size: 90px; color: var(--pink-deep); font-weight: 800; }
 .ov-card { background: #fff; border-radius: 22px; padding: 20px; box-shadow: var(--shadow); text-align: center; width: 85%; display: grid; gap: 10px; }
+.blok { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+.blok canvas { width: 100%; display: block; touch-action: none; }
+.g-head .back.sure { width: auto; padding: 0 10px; font-size: 13px; font-weight: 800; }
 .toast { position: fixed; left: 50%; top: 20px; transform: translateX(-50%); background: var(--pink-deep); color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 90; font-weight: 800; }
 
 /* ================= Yenileme (2026-11-21): daha sade ve düzenli görünüm ================= */
