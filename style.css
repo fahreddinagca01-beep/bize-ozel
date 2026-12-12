@@ -799,3 +799,14 @@ body.t-gece.yilbasi .ani.me .ani-body { background: linear-gradient(135deg, var(
 .w-all summary::-webkit-details-marker { display: none; }
 @media (prefers-reduced-motion: reduce) { .orn, .t-l, .t-star { animation: none; } }
 body.yilbasi .w27 { background: radial-gradient(120% 70% at 50% 0%, #1e4a5e 0%, #10283a 48%, #08131d 100%); box-shadow: 0 14px 34px rgba(8, 19, 29, .4); }
+
+/* Ana ekran: kar yağan yılbaşı ağacı (2026-12-12) */
+.ny-scene { position: relative; height: 230px; margin: 6px -16px 4px; overflow: hidden; }
+.ny-tree { position: absolute; left: 50%; bottom: 10px; height: 218px; aspect-ratio: 300 / 380; transform: translateX(-50%); }
+.ny-tree .tree-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .3)); }
+.ny-ground { position: absolute; left: -10%; right: -10%; bottom: -26px; height: 52px; border-radius: 50%;
+  background: radial-gradient(60% 100% at 50% 0%, #ffffff 0%, #e6f1f8 55%, #cfe2ee 100%); box-shadow: 0 -2px 12px rgba(255, 255, 255, .35); }
+.ny-fall { position: absolute; inset: 0; pointer-events: none; }
+.ny-fall i { position: absolute; top: -10px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, .8); animation: nyFall linear infinite; }
+@keyframes nyFall { from { transform: translate(0, -10px); } to { transform: translate(var(--sx), 250px); } }
+@media (prefers-reduced-motion: reduce) { .ny-fall i { animation: none; } }

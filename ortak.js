@@ -141,7 +141,20 @@
     [80, 238], [118, 234], [150, 240], [184, 233], [221, 239], [64, 276], [100, 272], [135, 279], [168, 271], [203, 278], [238, 274],
     [52, 306], [90, 304], [127, 309], [163, 303], [200, 308], [242, 305]];
   var SIRA = []; for (var si = 0; si < YER.length; si++) SIRA.push(YER[(si * 7 + 11) % YER.length]);
-  function agacSvg() {
+  // Ana ekran ağacı için sabit süsler (dilek ağacında süsler dileklerden gelir)
+  function susler() {
+    var r = [["#ff7a86", "#c8102e", "#5e0613"], ["#fff0b8", "#e1a827", "#6e4705"], ["#bfe0ff", "#2f74c8", "#0e2f5e"], ["#ffffff", "#c9d2dc", "#5c6672"]];
+    var yer = [[128, 118, 0], [172, 128, 1], [108, 170, 2], [158, 176, 0], [196, 164, 3], [92, 222, 1], [136, 228, 3], [176, 218, 0], [214, 230, 2],
+      [70, 284, 0], [110, 292, 1], [150, 280, 2], [190, 290, 3], [232, 282, 1]];
+    var d = r.map(function (c, i) {
+      return '<radialGradient id="sg' + i + '" cx=".36" cy=".3" r=".75"><stop offset="0" stop-color="' + c[0] + '"/><stop offset=".55" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></radialGradient>';
+    }).join("");
+    return "<defs>" + d + "</defs>" + yer.map(function (p) {
+      return '<g><rect x="' + (p[0] - 2.5) + '" y="' + (p[1] - 11) + '" width="5" height="4" rx="1" fill="#d9b24a"/><circle cx="' + p[0] + '" cy="' + p[1] + '" r="8" fill="url(#sg' + p[2] + ')"/>' +
+        '<circle cx="' + (p[0] - 2.6) + '" cy="' + (p[1] - 3) + '" r="2" fill="#fff" opacity=".85"/></g>';
+    }).join("");
+  }
+  function agacSvg(sus) {
     var isik = "", renk = ["#ff5a5f", "#ffd54f", "#7ee0a8", "#8ec5ff", "#ff9ad5"];
     // Işık zincirleri: her katta hafif sarkan bir çizgi boyunca
     [[100, 112, 205, 140, 7], [78, 178, 226, 214, 9], [58, 246, 246, 286, 11], [40, 296, 262, 320, 12]].forEach(function (z, r) {
@@ -187,7 +200,7 @@
       '<filter id="golge" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>' +
       '<ellipse cx="150" cy="356" rx="128" ry="14" fill="#000" opacity=".35" filter="url(#golge)"/>' +
       '<rect x="137" y="318" width="26" height="36" rx="3" fill="url(#gov)"/>' +
-      kat(150, 150, 318, 130, 4) + kat(150, 106, 252, 106, 3) + kat(150, 66, 192, 81, 2) + kat(150, 32, 134, 56, 1) + isik +
+      kat(150, 150, 318, 130, 4) + kat(150, 106, 252, 106, 3) + kat(150, 66, 192, 81, 2) + kat(150, 32, 134, 56, 1) + isik + (sus ? susler() : "") +
       // Hediye kutuları
       '<g><rect x="62" y="326" width="48" height="34" rx="3" fill="#c8243c"/><rect x="62" y="326" width="48" height="34" rx="3" fill="url(#gov)" opacity=".08"/>' +
       '<rect x="82" y="326" width="8" height="34" fill="#f2c45a"/><rect x="62" y="338" width="48" height="7" fill="#f2c45a"/>' +
@@ -366,5 +379,5 @@
     });
   }
 
-  window.ORTAK = { paint: paint };
+  window.ORTAK = { paint: paint, agacSvg: agacSvg };
 })();

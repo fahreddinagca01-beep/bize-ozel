@@ -167,6 +167,16 @@
   function nyHtml() {
     var lights = ""; for (var i = 0; i < 14; i++) lights += '<i style="animation-delay:' + (i % 4) * 0.35 + 's"></i>';
     var h = '<div class="ny-lights" aria-hidden="true">' + lights + '</div><div class="ny-snow" aria-hidden="true"></div>';
+    // Kar yağan yılbaşı ağacı sahnesi
+    if (window.ORTAK && ORTAK.agacSvg) {
+      var kar = "";
+      for (var k = 0; k < 34; k++) {
+        var s = 2 + Math.random() * 4;
+        kar += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;width:' + s.toFixed(1) + 'px;height:' + s.toFixed(1) + 'px;animation-duration:' + (5 + Math.random() * 6).toFixed(1) +
+          's;animation-delay:-' + (Math.random() * 10).toFixed(1) + 's;--sx:' + (Math.random() * 30 - 15).toFixed(0) + 'px;opacity:' + (0.55 + Math.random() * 0.45).toFixed(2) + '"></i>';
+      }
+      h += '<div class="ny-scene" aria-hidden="true"><div class="ny-tree">' + ORTAK.agacSvg(true) + '</div><div class="ny-ground"></div><div class="ny-fall">' + kar + '</div></div>';
+    }
     if (Date.now() < NY) {
       h += '<div class="ny-top"><span class="ny-tag">2027\'ye</span><b class="script">Yeni yıla birlikte</b></div><div class="ny-nums" id="nyTick">' + nyNums() + '</div>';
     } else {
