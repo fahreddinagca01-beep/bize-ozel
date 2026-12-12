@@ -32,9 +32,23 @@
       '<circle cx="50" cy="50" r="7" fill="#f6a623" opacity=".55"/></svg>';
   }
 
-  // Süzülen yapraklar
+  // Yılbaşı teması: 1 Aralık – 15 Ocak arası kendiliğinden açılır, sonra eski görünüme döner
+  var NY = new Date(2027, 0, 1).getTime();
+  function yilbasi() { var n = new Date(), m = n.getMonth(); return m === 11 || (m === 0 && n.getDate() <= 15); }
+  if (yilbasi()) document.body.classList.add("yilbasi");
+
+  // Süzülen yapraklar (yılbaşında kar taneleri)
   (function petals() {
     var box = document.getElementById("petals"), html = "";
+    if (yilbasi()) {
+      for (var j = 0; j < 22; j++) {
+        var l = Math.round(Math.random() * 100), du = 9 + Math.random() * 10, de = -Math.random() * 18, s = 8 + Math.round(Math.random() * 12);
+        html += '<svg class="petal flake" style="left:' + l + '%;animation-duration:' + du + 's;animation-delay:' + de + 's;opacity:' + (0.45 + Math.random() * 0.45).toFixed(2) +
+          '" width="' + s + '" height="' + s + '" viewBox="0 0 20 20"><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round">' +
+          '<path d="M10 1v18M2.2 5.5l15.6 9M2.2 14.5l15.6-9"/><path d="M7.5 2.8 10 5l2.5-2.2M7.5 17.2 10 15l2.5 2.2"/></g></svg>';
+      }
+      box.innerHTML = html; return;
+    }
     for (var i = 0; i < 9; i++) {
       var left = Math.round(Math.random() * 100), dur = 14 + Math.random() * 12, delay = -Math.random() * 20, sz = 16 + Math.round(Math.random() * 14);
       var pink = i % 3 === 0;
@@ -144,12 +158,30 @@
       '<div class="since">' + p.s.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }) + ' akşamından beri 💞</div>';
   }
 
+  // Yılbaşı kartı: yeni yıla geri sayım; yeni yıl gelince kutlama
+  function nyParts() { var ms = Math.max(0, NY - Date.now()); return [Math.floor(ms / DAY), Math.floor(ms % DAY / 3600000), Math.floor(ms % 3600000 / 60000), Math.floor(ms % 60000 / 1000)]; }
+  function nyNums() {
+    var p = nyParts(), ad = ["gün", "saat", "dakika", "saniye"];
+    return p.map(function (v, i) { return '<div class="ny-n"><b>' + pad(v) + '</b><small>' + ad[i] + '</small></div>'; }).join("");
+  }
+  function nyHtml() {
+    var lights = ""; for (var i = 0; i < 14; i++) lights += '<i style="animation-delay:' + (i % 4) * 0.35 + 's"></i>';
+    var h = '<div class="ny-lights" aria-hidden="true">' + lights + '</div><div class="ny-snow" aria-hidden="true"></div>';
+    if (Date.now() < NY) {
+      h += '<div class="ny-top"><span class="ny-tag">2027\'ye</span><b class="script">Yeni yıla birlikte</b></div><div class="ny-nums" id="nyTick">' + nyNums() + '</div>';
+    } else {
+      h += '<div class="ny-top"><span class="ny-tag">2027</span><b class="script">Mutlu yıllar ' + esc(C.ad) + '</b></div><p class="ny-msg">Yeni yılımız ikimize de mutluluk getirsin 🎆</p>';
+    }
+    return h + '<div class="ny-go"><button data-ny="todo">⭐ Dileklerimiz</button><button data-ny="letters">' + (Date.now() < NY ? "⏳ Kapsül bırak" : "⏳ Kapsülünü aç") + '</button></div>';
+  }
+
   R.home = function () {
     var idx = dayIndex(), notes = C.gunluk || [];
     var date = new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
     var h = '<header class="top fade"><div class="top-row"><span class="date">' + esc(date) + '</span><span class="seri" id="seri"></span></div>' +
-      '<div class="hello">' + flower(54) + '<div><h1 class="script">' + greeting() + ' ' + esc(C.ad) + '</h1>' +
+      '<div class="hello">' + (yilbasi() ? '<span class="ny-ico" aria-hidden="true">🎄</span>' : flower(54)) + '<div><h1 class="script">' + greeting() + ' ' + esc(C.ad) + '</h1>' +
       '<p>' + esc(C.alt_yazi || "Bugün de aklımdasın.") + '</p></div></div><p class="moment" id="an"></p></header>';
+    if (yilbasi()) h += '<div class="card ny fade" id="ny">' + nyHtml() + '</div>';
 
     // Birlikte kaç gün
     if (C.tanisma) h += '<div class="card together fade" id="together">' + togetherHtml() + '</div>';
@@ -225,6 +257,9 @@
     }
     app.innerHTML = h + tabbar();
 
+    app.querySelectorAll("[data-ny]").forEach(function (b) {
+      b.onclick = function () { if (b.dataset.ny === "letters" && Date.now() < NY) { state.postaTur = "kapsul"; save(); } showTab(b.dataset.ny); };
+    });
     var env = app.querySelector("[data-open]");
     if (env) env.onclick = function () { state.opened["g" + env.dataset.open] = 1; save(); confettiHearts(env); R.home(); bindTabs(); };
     app.querySelector("#heart").onclick = function (e) {
@@ -447,7 +482,10 @@
   } else renderLock(false);
 
   // "Birlikte" sayacı her saniye ilerler
-  setInterval(function () { var el = C && C.tanisma && app.querySelector("#tick"); if (el) el.textContent = togetherTick(togetherParts()); }, 1000);
+  setInterval(function () {
+    var el = C && C.tanisma && app.querySelector("#tick"); if (el) el.textContent = togetherTick(togetherParts());
+    var ny = C && app.querySelector("#nyTick"); if (ny) { if (Date.now() >= NY) { R.home(); bindTabs(); } else ny.innerHTML = nyNums(); }
+  }, 1000);
 
   // Sayaç her dakika yenilenir
   setInterval(function () { if (C && tab === "home" && !app.querySelector(".paper") && !/^(TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName)) { R.home(); bindTabs(); } }, 60000);

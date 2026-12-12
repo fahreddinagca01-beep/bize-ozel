@@ -134,41 +134,127 @@
       '<div class="w-act"><button data-wd="' + B.esc(w.id) + '" class="w-ok">' + (w.d ? "Gerçekleşti ✨" : "Gerçekleşti mi?") + '</button>' +
       (mine ? '<button data-wx="' + B.esc(w.id) + '" class="w-del" aria-label="Sil">✕</button>' : "") + '</div></div>';
   }
+
+  // ---------- Yılbaşı ağacı: her dilek ağaçta bir süs ----------
+  // Süs yerleri (ağaç çizimi 300×380 birimlik); sıra, az dilekte bile süsler ağaca yayılsın diye karışıktır
+  var YER = [[130, 120], [170, 122], [112, 165], [150, 160], [188, 166], [95, 205], [130, 200], [170, 203], [205, 207],
+    [80, 238], [118, 234], [150, 240], [184, 233], [221, 239], [64, 276], [100, 272], [135, 279], [168, 271], [203, 278], [238, 274],
+    [52, 306], [90, 304], [127, 309], [163, 303], [200, 308], [242, 305]];
+  var SIRA = []; for (var si = 0; si < YER.length; si++) SIRA.push(YER[(si * 7 + 11) % YER.length]);
+  function agacSvg() {
+    var isik = "", renk = ["#ff5a5f", "#ffd54f", "#7ee0a8", "#8ec5ff", "#ff9ad5"];
+    // Işık zincirleri: her katta hafif sarkan bir çizgi boyunca
+    [[100, 112, 205, 140, 7], [78, 178, 226, 214, 9], [58, 246, 246, 286, 11], [40, 296, 262, 320, 12]].forEach(function (z, r) {
+      for (var i = 0; i < z[4]; i++) {
+        var t = i / (z[4] - 1), x = z[0] + (z[2] - z[0]) * t, y = z[1] + (z[3] - z[1]) * t + Math.sin(t * Math.PI) * 9;
+        isik += '<circle class="t-l" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="2.6" fill="' + renk[(i + r) % 5] + '" style="animation-delay:' + ((i * 0.37 + r * 0.2) % 1.6).toFixed(2) + 's"/>';
+      }
+    });
+    // Bir kat: kenarları dal uçları gibi tırtıklı, alt kenarı sarkık; sağ yarı gölgede, alt kenarda kar
+    function kat(ax, ay, by, hw, id) {
+      var l = 150 - hw, r = 150 + hw, s = hw / 2, n = Math.max(5, Math.round((by - ay) / 16));
+      // Tepeden tabana kenar noktaları; ters: tabandan tepeye
+      function kenar(x2, yon, ters) {
+        var p = [];
+        for (var k = 1; k < n; k++) {
+          var t = k / n, x = ax + (x2 - ax) * t, y = ay + (by - ay) * t;
+          p.push((x + yon * 7 * t).toFixed(1) + " " + (y + 3).toFixed(1), (x - yon * 2).toFixed(1) + " " + (y - 2).toFixed(1));
+        }
+        if (ters) p.reverse(); else p.push(x2 + " " + by);
+        return p.map(function (q) { return " L" + q; }).join("");
+      }
+      var altSag = " Q" + (r - s * 0.4) + " " + (by + 15) + " " + (r - s) + " " + (by + 6) + " Q" + (150 + s * 0.6) + " " + (by + 18) + " 150 " + (by + 8);
+      var alt = " Q" + (l + s * 0.4) + " " + (by + 15) + " " + (l + s) + " " + (by + 6) + " Q" + (150 - s * 0.6) + " " + (by + 18) + " 150 " + (by + 8) +
+        " Q" + (150 + s * 0.6) + " " + (by + 18) + " " + (r - s) + " " + (by + 6) + " Q" + (r - s * 0.4) + " " + (by + 15) + " " + r + " " + by;
+      var dal = "";
+      for (var d = 1; d < n; d++) {
+        var u = d / n, yy = ay + (by - ay) * u, xl = ax + (l - ax) * u, xr = ax + (r - ax) * u;
+        dal += '<path d="M' + (xl + 6).toFixed(1) + " " + (yy + 4).toFixed(1) + " Q" + ((xl + 150) / 2).toFixed(1) + " " + (yy + 9).toFixed(1) + " 150 " + (yy + 2).toFixed(1) +
+          " Q" + ((xr + 150) / 2).toFixed(1) + " " + (yy + 9).toFixed(1) + " " + (xr - 6).toFixed(1) + " " + (yy + 4).toFixed(1) + '" stroke="#0b3a22" stroke-width="1.2" fill="none" opacity=".35"/>';
+      }
+      return '<path d="M' + ax + " " + ay + kenar(l, -1) + alt + kenar(r, 1, true) + ' Z" fill="url(#tg' + id + ')"/>' + dal +
+        '<path d="M' + ax + " " + ay + kenar(r, 1) + altSag + ' Z" fill="#06291a" opacity=".26"/>' +
+        '<path d="M' + (l + 10) + " " + (by - 1) + " Q" + (l + s) + " " + (by + 10) + " " + (150 - 4) + " " + (by + 5) + '" stroke="#fff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".6"/>';
+    }
+    return '<svg class="tree-svg" viewBox="0 0 300 380" aria-hidden="true"><defs>' +
+      '<linearGradient id="tg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3fae6a"/><stop offset="1" stop-color="#17683c"/></linearGradient>' +
+      '<linearGradient id="tg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37a362"/><stop offset="1" stop-color="#155f37"/></linearGradient>' +
+      '<linearGradient id="tg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f975a"/><stop offset="1" stop-color="#125532"/></linearGradient>' +
+      '<linearGradient id="tg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a8c53"/><stop offset="1" stop-color="#0f4a2b"/></linearGradient>' +
+      '<linearGradient id="gov" x1="0" x2="1"><stop offset="0" stop-color="#8a5532"/><stop offset="1" stop-color="#4a2814"/></linearGradient>' +
+      '<radialGradient id="yld" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fffbe0"/><stop offset=".45" stop-color="#ffd54a"/><stop offset="1" stop-color="#d68a0c"/></radialGradient>' +
+      '<filter id="parla" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>' +
+      '<filter id="golge" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="6"/></filter></defs>' +
+      '<ellipse cx="150" cy="356" rx="128" ry="14" fill="#000" opacity=".35" filter="url(#golge)"/>' +
+      '<rect x="137" y="318" width="26" height="36" rx="3" fill="url(#gov)"/>' +
+      kat(150, 150, 318, 130, 4) + kat(150, 106, 252, 106, 3) + kat(150, 66, 192, 81, 2) + kat(150, 32, 134, 56, 1) + isik +
+      // Hediye kutuları
+      '<g><rect x="62" y="326" width="48" height="34" rx="3" fill="#c8243c"/><rect x="62" y="326" width="48" height="34" rx="3" fill="url(#gov)" opacity=".08"/>' +
+      '<rect x="82" y="326" width="8" height="34" fill="#f2c45a"/><rect x="62" y="338" width="48" height="7" fill="#f2c45a"/>' +
+      '<path d="M86 326 q-14 -14 -16 -2 q2 6 16 2 q14 -14 16 -2 q-2 6 -16 2" fill="#f2c45a"/></g>' +
+      '<g><rect x="186" y="334" width="40" height="26" rx="3" fill="#1f6fb8"/><rect x="203" y="334" width="6" height="26" fill="#f1f4ff"/>' +
+      '<rect x="186" y="343" width="40" height="6" fill="#f1f4ff"/><path d="M206 334 q-11 -11 -13 -1 q2 5 13 1 q11 -11 13 -1 q-2 5 -13 1" fill="#f1f4ff"/></g>' +
+      '<g><rect x="114" y="342" width="30" height="18" rx="2.5" fill="#2e9e62"/><rect x="126" y="342" width="6" height="18" fill="#ffdf8a"/></g>' +
+      // Tepedeki yıldız
+      '<g class="t-star"><circle cx="150" cy="26" r="16" fill="#ffd54a" opacity=".55" filter="url(#parla)"/>' +
+      '<path d="M150 6 L155.9 19.6 L170.6 21 L159.5 30.8 L162.8 45.2 L150 37.6 L137.2 45.2 L140.5 30.8 L129.4 21 L144.1 19.6 Z" fill="url(#yld)" stroke="#c07a0a" stroke-width=".8"/></g></svg>';
+  }
   function paintDilek() {
     var el = B.app.querySelector("#dilek"); if (!el) return;
     var all = wishes().sort(function (a, b) { return (a.c || a.u) - (b.c || b.u); });
     var benim = all.filter(function (w) { return w.a === K.me(); }), onun = all.filter(function (w) { return w.a === K.other(); });
     var olan = all.filter(function (w) { return w.d; }).length, pct = all.length ? Math.round(olan / all.length * 100) : 0;
-    var on = K.name(K.other()), emo = st.dilekEmo || "⭐";
+    var on = K.name(K.other()), emo = st.dilekEmo || "⭐", sec = O.dilek[st.dilekSec] && !O.dilek[st.dilekSec].s ? O.dilek[st.dilekSec] : null;
     var h = '<div class="w27 fade"><div class="w27-sky" aria-hidden="true"></div>' +
-      '<div class="w27-head"><small>' + B.esc(countdown()) + '</small><b class="script">' + YIL + '</b><span>Dileklerimiz</span>' +
-      '<p>Yeni yılda birlikte gerçekleşmesini istediklerimiz</p></div>';
+      '<div class="w27-head"><small>' + B.esc(countdown()) + '</small><b class="script">' + YIL + '</b><span>Dilek ağacımız</span>' +
+      '<p>Her dilek ağaçta bir süs. Dokun, oku.</p></div>';
+    // Ağaç ve süsler (süs rengi yazana göre sabit: onun telefonu kırmızı, Faho altın; iki telefonda aynı görünür)
+    h += '<div class="tree">' + agacSvg();
+    all.forEach(function (w, i) {
+      var y = SIRA[i % SIRA.length], tur = Math.floor(i / SIRA.length), x = y[0] + tur * 14, yy = y[1] + tur * 10;
+      h += '<button class="orn ' + (w.a === "faho" ? "gold" : "red") + (w.d ? " done" : "") + (sec && sec.id === w.id ? " sel" : "") + '" data-wo="' + B.esc(w.id) + '" style="left:' +
+        (x / 3).toFixed(2) + '%;top:' + (yy / 3.8).toFixed(2) + '%;animation-delay:-' + (i * 0.7 % 4).toFixed(1) + 's" aria-label="' + B.esc(w.x) + '"><i></i></button>';
+    });
+    h += '</div>';
+    h += '<div class="t-legend"><span><i class="lg ' + (K.me() === "faho" ? "gold" : "red") + '"></i>Senin süslerin <b>' + benim.length + '</b></span>' +
+      '<span><i class="lg ' + (K.other() === "faho" ? "gold" : "red") + '"></i>' + B.esc(tyl(on)) + ' süsleri <b>' + onun.length + '</b></span></div>';
     if (all.length) h += '<div class="w27-bar"><i><em style="width:' + pct + '%"></em></i><small>' + olan + ' / ' + all.length + ' gerçekleşti</small></div>';
-    h += '<div class="w27-cols">' +
-      '<section><h3><span class="w-dot me"></span>Senin dileklerin <em>' + benim.length + '</em></h3>' +
-      (benim.length ? benim.map(wishCard).join("") : '<p class="w-empty">İlk dileğini aşağıya yaz ⭐</p>') + '</section>' +
-      '<section><h3><span class="w-dot"></span>' + B.esc(tyl(on)) + ' dilekleri <em>' + onun.length + '</em></h3>' +
-      (onun.length ? onun.map(wishCard).join("") : '<p class="w-empty">' + B.esc(on) + ' dilek yazınca burada parlayacak ✨</p>') + '</section></div>';
+    // Seçilen süsün dileği
+    if (sec) h += '<div class="w-sel">' + '<small>' + (sec.a === K.me() ? "Senin dileğin" : B.esc(tyl(K.name(sec.a))) + " dileği") + '</small>' + wishCard(sec) + '</div>';
+    else h += '<p class="w-tip">' + (all.length ? "Bir süse dokun, dileği oku ✨" : "Ağaç süslerini bekliyor. İlk dileğini as ⭐") + '</p>';
+    if (all.length) h += '<details class="w-all"><summary>Tüm dilekleri listele (' + all.length + ')</summary><div class="w27-cols">' +
+      '<section><h3><span class="w-dot me"></span>Senin dileklerin <em>' + benim.length + '</em></h3>' + (benim.length ? benim.map(wishCard).join("") : '<p class="w-empty">Henüz yok</p>') + '</section>' +
+      '<section><h3><span class="w-dot"></span>' + B.esc(tyl(on)) + ' dilekleri <em>' + onun.length + '</em></h3>' + (onun.length ? onun.map(wishCard).join("") : '<p class="w-empty">Henüz yok</p>') + '</section></div></details>';
     h += '<div class="w27-add"><div class="w-emos">' + EMO.map(function (e) { return '<button data-we="' + e + '" class="' + (e === emo ? "on" : "") + '">' + e + '</button>'; }).join("") + '</div>' +
       '<textarea id="wNew" rows="2" maxlength="140" placeholder="' + YIL + ' için bir dileğim…">' + B.esc(st.dilekTaslak || "") + '</textarea>' +
-      '<button class="btn" id="wAdd">Dileğimi ekle ' + B.esc(emo) + '</button></div></div>';
+      '<button class="btn" id="wAdd">Dileğimi ağaca as ' + B.esc(emo) + '</button></div></div>';
+    var acikListe = el.querySelector("details.w-all") && el.querySelector("details.w-all").open;
     el.innerHTML = h;
+    if (acikListe && el.querySelector("details.w-all")) el.querySelector("details.w-all").open = true;
 
+    el.querySelectorAll("[data-wo]").forEach(function (b) {
+      b.onclick = function () {
+        st.dilekSec = st.dilekSec === b.dataset.wo ? "" : b.dataset.wo; B.save(); paintDilek();
+        var s = el.querySelector(".w-sel"); if (s) s.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      };
+    });
     el.querySelectorAll("[data-we]").forEach(function (b) { b.onclick = function () { st.dilekEmo = b.dataset.we; B.save(); paintDilek(); }; });
     var ta = el.querySelector("#wNew");
     ta.oninput = function () { st.dilekTaslak = ta.value; B.save(); };
     el.querySelector("#wAdd").onclick = function () {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       delete st.dilekTaslak;
-      change("dilek", { id: nid(), a: K.me(), x: v.slice(0, 140), e: emo, d: 0, c: Date.now() });
-      B.hearts(el.querySelector(".w27-head"));
-      if (Date.now() - (O.bildirim || 0) > 10 * 60000) { O.bildirim = Date.now(); B.save(); K.notify(YIL + " için bir dilek yazdı ⭐"); }
+      var w = { id: nid(), a: K.me(), x: v.slice(0, 140), e: emo, d: 0, c: Date.now() };
+      st.dilekSec = w.id;
+      change("dilek", w);
+      var o = el.querySelector('[data-wo="' + w.id + '"]'); if (o) { o.classList.add("yeni"); B.hearts(o); }
+      if (Date.now() - (O.bildirim || 0) > 10 * 60000) { O.bildirim = Date.now(); B.save(); K.notify(YIL + " için ağaca bir dilek astı ⭐"); }
     };
     el.querySelectorAll("[data-wd]").forEach(function (b) {
       b.onclick = function () {
         var w = O.dilek[b.dataset.wd]; if (!w) return;
         var c = JSON.parse(JSON.stringify(w)); c.d = w.d ? 0 : 1; change("dilek", c);
-        if (c.d) B.hearts(b);
+        if (c.d) { var o = el.querySelector('[data-wo="' + c.id + '"]'); B.hearts(o || b); }
       };
     });
     askDelete(el, "[data-wx]", "wx", "dilek");

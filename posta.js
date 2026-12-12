@@ -152,6 +152,7 @@
     var el = box(); if (!el) return;
     if (!el.querySelector("#pWrite")) el.innerHTML = '<div id="pKapsul"></div><div id="pWrite"></div><div id="pList"></div>';
     var wr = el.querySelector("#pWrite"), li = el.querySelector("#pList");
+    if (st.postaTur && st.postaTur !== tur) { tur = st.postaTur; force = true; } // ana ekrandaki "Kapsül bırak" düğmesi
     if (tur === "kapsul" && !kapsulAcik()) tur = "not";
     var o = K.name(K.other()), mek = tur === "mektup", kap = tur === "kapsul", uzun = mek || kap;
     var h = '<div class="card write fade' + (kap ? " w-kap" : "") + '"><h2>' + B.esc(o) + ' için yaz ✍️</h2>' +
