@@ -1,17 +1,18 @@
-/* Ortak listeler: "2027 dileklerimiz" ve "Birlikte yapacaklarımız". İki telefon aynı listeyi görür.
+/* Ortak listeler: "2027 dileklerimiz", "Birlikte yapacaklarımız" ve anı defteri. İki telefon aynı listeyi görür.
    Mesajlar kalp kanalından (kalp.js) şifreli gider. Her öğe son değişiklik zamanıyla birleşir (son değiştiren geçerli).
    Değişiklik anında gider; ayrıca açılışta kısa bir özet gider, karşı taraf eksik ya da eski olanı gönderir.
    Sunucu mesajı 12 saat tuttuğu için özet en az 6 saatte bir yenilenir. */
 (function () {
   "use strict";
   var B = window.BZ, K = window.KALP, te = new TextEncoder();
-  var MAX = { plan: 100, dilek: 80 }, OZET_ARA = 6 * 3600000, CEVAP_ARA = 2 * 60000, DAY = 86400000, YIL = 2027;
+  var MAX = { plan: 100, dilek: 80, ani: 80 }, LEN = { plan: 80, dilek: 140, ani: 600 }, LISTE = ["dilek", "plan", "ani"], OZET_ARA = 6 * 3600000, CEVAP_ARA = 2 * 60000, DAY = 86400000, YIL = 2027;
   var EMO = ["⭐", "✈️", "🏡", "💍", "🎓", "💪", "📚", "🌍", "🐶", "🎉", "💰", "🌸"];
 
   var st = B.state;
   if (!st.ortak) st.ortak = { plan: {}, dilek: {}, ozet: {}, degisti: {} };
   var O = st.ortak;
-  O.degisti = O.degisti || {}; O.ozet = O.ozet || {};
+  O.degisti = O.degisti || {}; O.ozet = O.ozet || {}; O.ani = O.ani || {};
+  var ANI_EMO = ["📸", "💗", "🌸", "🌙", "☕", "🍽️", "🎬", "🌊", "✈️", "🎉", "🌼", "🥰"];
 
   // Eski, yalnız bu telefonda duran planları bir kez ortak listeye taşı
   if (!O.tasindi) {
@@ -37,8 +38,10 @@
     var o = { id: it.id, u: +it.u, d: it.d ? 1 : 0 };
     if (it.s) o.s = 1;
     if (it.a === "faho" || it.a === "o") o.a = it.a;
-    if (typeof it.x === "string") o.x = it.x.slice(0, l === "dilek" ? 140 : 80);
+    if (typeof it.x === "string") o.x = it.x.slice(0, LEN[l]);
     if (typeof it.e === "string") o.e = it.e.slice(0, 8);
+    if (typeof it.b === "string") o.b = it.b.slice(0, 60);
+    if (typeof it.t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(it.t)) o.t = it.t;
     if (it.c > 0) o.c = +it.c;
     return o;
   }
@@ -82,7 +85,7 @@
 
   // ---------- Alma ----------
   K.on("ortak", function (d, m) {
-    var l = d.l; if (!O[l] || l === "ozet" || !Array.isArray(d.it)) return;
+    var l = d.l; if (LISTE.indexOf(l) < 0 || !Array.isArray(d.it)) return;
     var yeni = null, ch = false;
     d.it.slice(0, 60).forEach(function (x) {
       var it = clean(l, x); if (!it) return;
@@ -92,17 +95,18 @@
     if (!ch) return;
     trim(l); B.save(); paint();
     if (yeni && m.time * 1000 > Date.now() - 90000) {
-      K.toast((l === "dilek" ? (yeni.e || "⭐") + " " + K.name(yeni.a) + " " + YIL + " için bir dilek ekledi" : "✨ " + K.name(yeni.a) + " yeni bir plan ekledi"));
+      K.toast(l === "dilek" ? (yeni.e || "⭐") + " " + K.name(yeni.a) + " " + YIL + " için bir dilek ekledi" :
+        l === "ani" ? (yeni.e || "📸") + " " + K.name(yeni.a) + " anı defterine yazdı" : "✨ " + K.name(yeni.a) + " yeni bir plan ekledi");
       var el = B.app.querySelector("#" + l); if (el) B.hearts(el);
     }
   }, function () {
-    ["dilek", "plan"].forEach(function (l) {
+    LISTE.forEach(function (l) {
       if (O.degisti[l] || Date.now() - (O.ozet[l] || 0) > OZET_ARA) sendOzet(l).catch(function () {});
     });
   });
 
   K.on("ortak-ozet", function (d) {
-    var l = d.l; if (!O[l] || l === "ozet" || !d.h || typeof d.h !== "object") return;
+    var l = d.l; if (LISTE.indexOf(l) < 0 || !d.h || typeof d.h !== "object") return;
     var L = O[l], gonder = [], eksik = false;
     Object.keys(L).forEach(function (k) {
       var o = d.h[k] ? parseInt(d.h[k], 36) : -1;
@@ -214,11 +218,66 @@
     inp.onkeydown = function (e) { if (e.key === "Enter") add(); };
   }
 
-  // Yazarken gelen değişiklik yazıyı bozmasın: odak bir giriş alanındaysa yalnız diğer bölüm yenilenir
+  // ---------- Ekran: anı defteri ----------
+  // İçerik dosyasındaki anılar (fotoğraflı, yalnız okunur) + ikimizin uygulamadan yazdığı anılar
+  var AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  function tarihAd(t) { var p = t.split("-"); return +p[2] + " " + AYLAR[+p[1] - 1] + " " + p[0]; }
+  function bugunIso() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function paintAni() {
+    var el = B.app.querySelector("#ani"); if (!el) return;
+    var sabit = ((B.C || {}).anilar || []), ortak = Object.keys(O.ani).map(function (k) { return O.ani[k]; }).filter(function (x) { return x.x && !x.s; });
+    ortak.sort(function (a, b) { return (b.t || "").localeCompare(a.t || "") || (b.c || 0) - (a.c || 0); });
+    var emo = st.aniEmo || "📸", acik = !!st.aniAcik, n = sabit.length + ortak.length;
+    var h = '<div class="ani-add card fade' + (acik ? " open" : "") + '"><button class="ani-toggle" id="aToggle"><span class="at-ico">✍️</span><span><b>Yeni bir anı yaz</b><small>' +
+      (n ? n + " anımız var · ikimiz de görürüz" : "İlk anımızı sen yaz") + '</small></span><span class="at-plus">' + (acik ? "−" : "+") + '</span></button>';
+    if (acik) {
+      h += '<div class="ani-form"><div class="w-emos">' + ANI_EMO.map(function (e) { return '<button data-ae="' + e + '" class="' + (e === emo ? "on" : "") + '">' + e + '</button>'; }).join("") + '</div>' +
+        '<div class="ani-row"><input id="aBaslik" maxlength="60" placeholder="Başlık (ör. İlk kahvemiz)" value="' + B.esc(st.aniBaslik || "") + '">' +
+        '<input id="aTarih" type="date" max="' + bugunIso() + '" value="' + B.esc(st.aniTarih || bugunIso()) + '"></div>' +
+        '<textarea id="aMetin" rows="4" maxlength="600" placeholder="O gün neler oldu? Ne hissettin?">' + B.esc(st.aniTaslak || "") + '</textarea>' +
+        '<button class="btn" id="aEkle">Anıyı deftere ekle ' + B.esc(emo) + '</button></div>';
+    }
+    h += '</div>';
+    if (!n) h += '<div class="ani-empty fade"><div class="ae-ico">📖</div><b>Anı defterimiz boş</b><p>Birlikte yaşadığımız her güzel anı buraya yazalım; ikimizin telefonunda da durur.</p></div>';
+    h += '<div class="ani-list">';
+    ortak.forEach(function (a) {
+      var mine = a.a === K.me();
+      h += '<article class="ani fade' + (mine ? " me" : "") + '"><div class="ani-dot">' + B.esc(a.e || "📸") + '</div><div class="ani-body">' +
+        '<div class="ani-meta"><span class="ani-date">' + (a.t ? tarihAd(a.t) : "") + '</span><span class="ani-who">' + (mine ? "Sen yazdın" : B.esc(K.name(a.a)) + " yazdı") + '</span></div>' +
+        (a.b ? '<h3>' + B.esc(a.b) + '</h3>' : "") + '<p>' + B.esc(a.x) + '</p>' +
+        (mine ? '<button class="t-del" data-ax="' + B.esc(a.id) + '" aria-label="Sil">✕</button>' : "") + '</div></article>';
+    });
+    sabit.forEach(function (a) {
+      h += '<article class="ani fade"><div class="ani-dot">🌼</div><div class="ani-body"><div class="ani-meta"><span class="ani-date">' + B.esc(a.tarih || "") + '</span></div>' +
+        '<h3>' + B.esc(a.baslik || "") + '</h3><p>' + B.esc(a.metin || "") + '</p>' + (a.foto ? '<img class="note-photo" src="' + B.esc(a.foto) + '" alt="">' : "") + '</div></article>';
+    });
+    el.innerHTML = h + '</div>';
+
+    el.querySelector("#aToggle").onclick = function () { st.aniAcik = !st.aniAcik; B.save(); paintAni(); if (st.aniAcik) { var b = el.querySelector("#aBaslik"); if (b) b.focus(); } };
+    askDelete(el, "[data-ax]", "ax", "ani");
+    if (!acik) return;
+    el.querySelectorAll("[data-ae]").forEach(function (b) { b.onclick = function () { st.aniEmo = b.dataset.ae; B.save(); paintAni(); }; });
+    var bs = el.querySelector("#aBaslik"), tr = el.querySelector("#aTarih"), mt = el.querySelector("#aMetin");
+    bs.oninput = function () { st.aniBaslik = bs.value; B.save(); };
+    tr.onchange = function () { st.aniTarih = tr.value; B.save(); };
+    mt.oninput = function () { st.aniTaslak = mt.value; B.save(); };
+    el.querySelector("#aEkle").onclick = function () {
+      var v = mt.value.trim(); if (!v) { mt.focus(); return; }
+      var t = /^\d{4}-\d{2}-\d{2}$/.test(tr.value) ? tr.value : bugunIso();
+      delete st.aniTaslak; delete st.aniBaslik; delete st.aniTarih; st.aniAcik = false;
+      change("ani", { id: nid(), a: K.me(), x: v.slice(0, 600), b: bs.value.trim().slice(0, 60), t: t, e: emo, d: 0, c: Date.now() });
+      B.hearts(el);
+      if (Date.now() - (O.bildirimAni || 0) > 10 * 60000) { O.bildirimAni = Date.now(); B.save(); K.notify("Anı defterimize yazdı 📸"); }
+    };
+  }
+
+  // Yazarken gelen değişiklik yazıyı bozmasın: odak o bölümün bir giriş alanındaysa o bölüm yenilenmez
   function paint(force) {
-    var a = document.activeElement || {};
-    if (force || a.id !== "wNew") paintDilek();
-    if (force || a.id !== "new") paintPlan();
+    var a = document.activeElement;
+    [["dilek", paintDilek], ["plan", paintPlan], ["ani", paintAni]].forEach(function (p) {
+      var el = B.app.querySelector("#" + p[0]);
+      if (el && (force || !(a && el.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)))) p[1]();
+    });
   }
 
   window.ORTAK = { paint: paint };

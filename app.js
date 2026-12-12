@@ -279,16 +279,10 @@
     });
   };
 
+  // Anı defteri ortak.js içinde; ikimizin yazdığı anılar iki telefonda görünür
   R.memories = function () {
-    var A = C.anilar || [];
-    var h = '<h1 class="page-title">Anılarımız</h1><p class="page-sub">Birlikte biriktirdiğimiz güzel anlar.</p>';
-    if (!A.length) h += '<div class="card center fade">' + flower(70) + '<p class="note-text">Anı defterimiz şimdilik boş.<br>Adana’dan sonra burayı birlikte dolduracağız 📸</p></div>';
-    h += '<div class="timeline">';
-    A.forEach(function (a) {
-      h += '<div class="card memory fade"><div class="date">' + esc(a.tarih) + '</div><h3>' + esc(a.baslik) + '</h3><p>' + esc(a.metin) + '</p>' +
-        (a.foto ? '<img class="note-photo" src="' + esc(a.foto) + '" alt="">' : "") + '</div>';
-    });
-    app.innerHTML = h + '</div>' + tabbar();
+    app.innerHTML = '<h1 class="page-title">Anılarımız</h1><p class="page-sub">Birlikte biriktirdiğimiz güzel anlar 📸</p><div id="ani"></div>' + tabbar();
+    if (window.ORTAK) ORTAK.paint();
   };
 
   // Planlar ve 2027 dilekleri ortak.js içinde; iki telefon aynı listeyi görür
