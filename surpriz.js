@@ -15,6 +15,30 @@
     ["💌", "Ona eski bir anımızı hatırlat"], ["🥰", "Ona neden onu sevdiğini anlat"], ["🌸", "Bugün birbirimize 'iyi ki' diyelim"]
   ];
   var SEG = 8, COLORS = ["#ffd0dd", "#ffe7c7", "#f9c6e8", "#d9ecff", "#ffd0dd", "#e3f6ea", "#f9c6e8", "#fff1b8"];
+  // Kuponlar kazındıkça buradan sırayla yenileri eklenir (hepsi masrafsız, uzaktan yapılabilir jestler).
+  var EK_KUPON = [
+    { ikon: "🤗", baslik: "Uzun sarılma", metin: "Kavuşunca uzun uzun, saymadan." },
+    { ikon: "🎧", baslik: "Şarkı seçme hakkı", metin: "Bir akşam çalma listesi tamamen senin." },
+    { ikon: "🎙️", baslik: "Sesli mesaj", metin: "İstediğin an uzun bir sesli mesaj." },
+    { ikon: "💬", baslik: "Üç iltifat", metin: "Arka arkaya üç içten iltifat." },
+    { ikon: "📞", baslik: "Gece sohbeti", metin: "Uyuyana kadar telefonda kalırım." },
+    { ikon: "🌙", baslik: "İyi geceler masalı", metin: "Sana kısa bir hikâye anlatayım." },
+    { ikon: "📸", baslik: "Anlık selfie", metin: "Ne zaman istersen bir fotoğraf." },
+    { ikon: "🍿", baslik: "Dizi gecesi", metin: "Bu akşamki bölümü sen seç." },
+    { ikon: "🎬", baslik: "İkinci film hakkı", metin: "Sıradaki filmi de sen seç." },
+    { ikon: "💌", baslik: "Sürpriz mektup", metin: "Beklemediğin an bir mektup." },
+    { ikon: "🌸", baslik: "Günün iltifatı", metin: "Bugün sana özel bir cümle." },
+    { ikon: "☕", baslik: "Sanal kahve molası", metin: "Birlikte görüntülü bir kahve." },
+    { ikon: "🥰", baslik: "Neden seviyorum", metin: "Seni neden sevdiğimi tek tek sayayım." },
+    { ikon: "🎵", baslik: "Sana şarkı", metin: "Aklıma gelen aşk şarkısını göndereyim." },
+    { ikon: "📝", baslik: "Ortak hayal", metin: "Planlara birlikte yeni bir hayal." },
+    { ikon: "⭐", baslik: "Küçük dilek hakkı", metin: "Küçük bir dileğini söyle, yapayım." },
+    { ikon: "🌅", baslik: "Gün batımı", metin: "Bir gün batımını birlikte izleyelim." },
+    { ikon: "🎲", baslik: "Oyun daveti", metin: "Birlikte bir oyun oynayalım." },
+    { ikon: "💞", baslik: "Yüz kalp", metin: "Bugün sana yüz tane kalp." },
+    { ikon: "🧸", baslik: "Şımartılma hakkı", metin: "Bir gün tamamen şımartılıyorsun." }
+  ];
+  var KEEP = 3; // her zaman kazınacak en az bu kadar kapalı kupon kalsın
 
   var st = B.state;
   if (!st.cark) st.cark = {};
@@ -88,9 +112,25 @@
   }
 
   // ---------- Kuponlar ----------
+  // Etkin liste: Fahreddin'in yazdığı kuponlar (B.C.kuponlar) + kazındıkça açılan EK_KUPON'lar.
+  function baseL() { return B.C.kuponlar || []; }
+  function fullList(n) { var L = baseL().slice(); for (var k = 0; L.length < n && k < EK_KUPON.length; k++) L.push(EK_KUPON[k]); return L; }
+  function total() {
+    if (K.me() === "faho") return Math.max(baseL().length, (st.kuponOnun || "").length);
+    return Math.min(baseL().length + (st.kuponEk || 0), baseL().length + EK_KUPON.length);
+  }
+  function eff() { return fullList(total()); }
+  // Kazıdıkça yenile: her zaman en az KEEP kadar kapalı kupon kalsın (yalnız "o" tarafında).
+  function replenish() {
+    if (K.me() === "faho") return;
+    var tot = total(), opened = 0;
+    for (var i = 0; i < tot; i++) { var c = st.coupons[i] || {}; if (c.open || c.used) opened++; }
+    var closed = tot - opened, room = baseL().length + EK_KUPON.length - tot, need = KEEP - closed;
+    if (need > 0 && room > 0) { st.kuponEk = (st.kuponEk || 0) + Math.min(need, room); B.save(); }
+  }
   // Durum kodu: her kupon için 0 kapalı, 1 kazındı, 2 kullanıldı
   function code() {
-    return (B.C.kuponlar || []).map(function (k, i) { var c = st.coupons[i] || {}; return c.used ? "2" : c.open ? "1" : "0"; }).join("");
+    return eff().map(function (k, i) { var c = st.coupons[i] || {}; return c.used ? "2" : c.open ? "1" : "0"; }).join("");
   }
   function pushKupon() {
     if (K.me() !== "o") return;
@@ -100,8 +140,8 @@
   K.on("kupon", function (d, m) {
     if (d.ack !== undefined) { if (K.me() === "o") { st.kuponAck = d.ack; B.save(); } return; }
     if (typeof d.v !== "string" || K.me() !== "faho") return;
-    var old = st.kuponOnun || "", L = B.C.kuponlar || [];
-    st.kuponOnun = d.v.slice(0, 60); B.save();
+    var old = st.kuponOnun || "", L = fullList(d.v.length);
+    st.kuponOnun = d.v.slice(0, 120); B.save();
     K.send({ k: K.me(), tip: "kupon", ack: st.kuponOnun }).catch(function () {});
     if (m.time * 1000 > Date.now() - 90000) {
       for (var i = 0; i < d.v.length; i++) {
@@ -117,7 +157,7 @@
   }
   function paintKupon() {
     var el = box("kuponlar"); if (!el) return;
-    var L = B.C.kuponlar || [], faho = K.me() === "faho";
+    var L = eff(), faho = K.me() === "faho";
     var v = faho ? (st.kuponOnun || "") : code(), s = stats(v), n = L.length;
     var h = '<div class="k-head"><div><b>' + s.o + ' / ' + n + '</b><small>' + (faho ? "kazıdı" : "kazındı") + '</small></div><div><b>' + s.u +
       '</b><small>kullanıldı</small></div><div class="k-bar"><span style="width:' + (n ? Math.round(s.o / n * 100) : 0) + '%"></span></div></div>';
@@ -143,13 +183,15 @@
     el.querySelectorAll("canvas.scratch").forEach(function (cv) {
       B.scratch(cv, function () {
         var i = +cv.dataset.sc; st.coupons[i] = st.coupons[i] || {}; st.coupons[i].open = 1; B.save();
-        pushKupon(); setTimeout(paintHead, 520);
+        replenish(); pushKupon();
+        // Kazındıkça açılan yeni kuponlar görünsün diye kartları yeniden çiz
+        setTimeout(function () { paintKupon(); }, 520);
       });
     });
   }
   function paintHead() {
     var el = box("kuponlar"); if (!el) return;
-    var s = stats(code()), n = (B.C.kuponlar || []).length, hd = el.querySelector(".k-head");
+    var s = stats(code()), n = total(), hd = el.querySelector(".k-head");
     if (!hd) return;
     hd.querySelector("b").textContent = s.o + " / " + n;
     hd.querySelector(".k-bar span").style.width = (n ? Math.round(s.o / n * 100) : 0) + "%";

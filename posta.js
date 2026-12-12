@@ -3,7 +3,8 @@
    ve karşı taraf "ulaştı" diyene kadar uygulama her açılışta yeniden gönderir. Okununca "okundu" bilgisi döner. */
 (function () {
   "use strict";
-  var B = window.BZ, K = window.KALP, PART = 900, KEEP = 200;
+  // PART: emojili metin de şifrelenince sunucunun 4 KB sınırının altında kalsın (aşan mesaj ek dosyaya dönüşüp okunamıyordu)
+  var B = window.BZ, K = window.KALP, PART = 600, KEEP = 200, RETRY = 15 * 60000, REACK = 3 * 3600000, DAY = 86400000;
   var ZARF = ["Özlediğinde aç", "Canın sıkıldığında aç", "Uyumadan önce aç", "Güne başlarken aç", "Gülümsemek istediğinde aç"];
 
   var st = B.state;
@@ -23,6 +24,7 @@
 
   // ---------- Gönderme ----------
   function sendItem(it) {
+    it.dn = Date.now(); B.save();
     var parts = [], s = it.metin;
     for (var i = 0; i < s.length; i += PART) parts.push(s.slice(i, i + PART));
     if (!parts.length) parts.push("");
@@ -32,9 +34,23 @@
       return K.send(o);
     }));
   }
+  // Ulaşmayanlar 15 dakikada bir, 14 güne kadar yeniden gönderilir (her öne gelişte değil; günlük mesaj sınırı)
   function resend() {
-    P.giden.forEach(function (it) { if (!it.ulasti) sendItem(it).catch(function () {}); });
+    if (!K.ok() || navigator.onLine === false) return;
+    P.giden.forEach(function (it) {
+      if (!it.ulasti && Date.now() - it.t < 14 * DAY && Date.now() - (it.dn || 0) > RETRY) sendItem(it).catch(function () {});
+    });
   }
+  // Karşı tarafın "ulaştı" bilgisi kaybolmuş olabilir: son 3 günde gelenlerin onayı 3 saatte bir tekrar gider
+  function reack() {
+    if (Date.now() - (P.reack || 0) < REACK) return;
+    var ids = P.gelen.filter(function (g) { return Date.now() - g.t < 3 * DAY; }).slice(0, 40).map(function (g) { return g.id; });
+    if (!ids.length) return;
+    P.reack = Date.now(); B.save();
+    ids.forEach(function (id) { ackIds[id] = 1; });
+    ack(ids[0]);
+  }
+  setInterval(function () { if (document.visibilityState === "visible") resend(); }, 60000);
   // Onaylar 1,5 sn toplanıp tek mesajla gider
   var ackIds = {}, ackTimer = null;
   function ack(id) {
@@ -66,7 +82,7 @@
       K.toast("💌 " + K.name(K.other()) + " sana bir " + (pc.tur === "mektup" ? "mektup" : "not") + " yazdı");
       try { if (navigator.vibrate) navigator.vibrate([40, 60, 40]); } catch (x) {}
     }
-  }, resend);
+  }, function () { resend(); reack(); });
 
   K.on("posta-ack", function (d, m) {
     var ids = Array.isArray(d.ids) ? d.ids : [], ok = Array.isArray(d.okundu) ? d.okundu : [], yeniOkundu = null;
@@ -119,7 +135,8 @@
     // Gönderilenler
     if (P.giden.length) {
       l += '<details class="sent"><summary>Gönderdiklerin (' + P.giden.length + ')</summary>' + P.giden.slice(0, 30).map(function (g) {
-        var s = g.okundu ? '<span class="m-st ok">Okudu 💗</span>' : g.ulasti ? '<span class="m-st">Ulaştı ✓</span>' : '<span class="m-st wait">Gönderiliyor…</span>';
+        var s = g.okundu ? '<span class="m-st ok">Okudu 💗</span>' : g.ulasti ? '<span class="m-st">Ulaştı ✓</span>' :
+          Date.now() - g.t > 3600000 ? '<span class="m-st wait">Açınca ulaşacak ⏳</span>' : '<span class="m-st wait">Gönderiliyor…</span>';
         var title = g.tur === "mektup" ? (g.baslik || "Mektup") : g.metin.slice(0, 50) + (g.metin.length > 50 ? "…" : "");
         return '<button class="mail" data-out="' + B.esc(g.id) + '"><span class="m-ico">' + (g.tur === "mektup" ? "💌" : "📝") + '</span><span class="m-body"><b>' +
           B.esc(title) + '</b><small>' + when(g.t) + '</small></span>' + s + '</button>';

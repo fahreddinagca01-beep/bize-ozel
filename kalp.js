@@ -5,7 +5,8 @@
 (function () {
   "use strict";
   var B = window.BZ, SRV = "https://ntfy.sh/";
-  var te = new TextEncoder(), DAY_KEEP = 40, NOTIFY_GAP = 10 * 60000;
+  // Ücretsiz sunucu IP başına günde 250 mesaj kabul eder; aşınca 429 döner. Bu yüzden yeniden gönderimler seyrek tutulur.
+  var te = new TextEncoder(), DAY_KEEP = 40, NOTIFY_GAP = 10 * 60000, OPEN_GAP = 10 * 60000, BACKOFF = 20 * 60000;
   var ch = null, es = null, pending = 0, timer = null, handlers = {}, opens = [];
 
   var st = B.state;
@@ -56,16 +57,25 @@
     clearTimeout(timer); timer = setTimeout(flush, 2500);
   }
   // Şifreli mesaj gönderir; diğer özellikler (ör. günün sorusu) "tip" alanıyla aynı kanalı kullanır
+  // Sunucu sınır dolduğunu söylerse (429) bir süre hiç denenmez; bekleyenler sonra yeniden gönderilir
+  function ok() { return !(st.kalp.bekle > Date.now()); }
+  function limited(r) {
+    if (r.status !== 429) return;
+    var s = +r.headers.get("Retry-After");
+    st.kalp.bekle = Date.now() + (s > 0 ? Math.min(s * 1000, 6 * 3600000) : BACKOFF); B.save();
+  }
   function send(obj) {
+    if (!ok()) return Promise.reject(new Error("429"));
     return channel().then(function (c) {
       var iv = crypto.getRandomValues(new Uint8Array(12));
       return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, c.key, te.encode(JSON.stringify(obj))).then(function (ct) {
         return fetch(SRV + c.veri, { method: "POST", body: "1." + b64(iv) + "." + b64(ct) });
-      }).then(function (r) { if (!r.ok) throw new Error(r.status); return c; });
+      }).then(function (r) { if (!r.ok) { limited(r); throw new Error(r.status); } return c; });
     });
   }
   // İsteğe bağlı ntfy uygulaması bildirimi: isimsiz kısa metin
   function notify(text) {
+    if (!ok()) return Promise.resolve();
     return channel().then(function (c) {
       return fetch(SRV, { method: "POST", body: JSON.stringify({ topic: c.bildir[other()], title: "Bize Özel", message: text, tags: ["sparkling_heart"] }) });
     }).catch(function () {});
@@ -88,7 +98,7 @@
     var k = st.kalp;
     if (k.seen.indexOf(m.id) >= 0) return;
     k.seen.push(m.id); if (k.seen.length > 300) k.seen = k.seen.slice(-300);
-    k.son = m.id;
+    k.son = m.id; if (m.time > (k.sonT || 0)) k.sonT = m.time;
     var p = String(m.message).split(".");
     if (p[0] !== "1" || p.length !== 3) { B.save(); return; }
     channel().then(function (c) {
@@ -115,8 +125,12 @@
     if (es && es.readyState !== 2) return;
     channel().then(function (c) {
       if (es && es.readyState !== 2) return;
-      es = new EventSource(SRV + c.veri + "/sse?since=" + (st.kalp.son || "12h"));
+      // Kaldığı yer zamanla verilir: mesaj kimliği 12 saatte silinince sunucu kimliğe göre hiçbir şey döndürmüyordu
+      es = new EventSource(SRV + c.veri + "/sse?since=" + (st.kalp.sonT ? st.kalp.sonT - 5 : "12h"));
       es.onmessage = function (e) { try { onMsg(JSON.parse(e.data)); } catch (x) {} };
+      // Her öne gelişte değil, en çok 10 dakikada bir yeniden gönderim yapılır (günlük mesaj sınırı)
+      if (Date.now() - (st.kalp.acilis || 0) < OPEN_GAP) return;
+      st.kalp.acilis = Date.now(); B.save();
       opens.forEach(function (f) { try { f(); } catch (x) {} });
     });
   }
@@ -152,7 +166,7 @@
   }
 
   window.KALP = {
-    tap: tap, paint: paint, send: send, notify: notify, toast: toast, me: me, other: other, name: name, dayKey: dayKey,
+    tap: tap, paint: paint, send: send, notify: notify, ok: ok, toast: toast, me: me, other: other, name: name, dayKey: dayKey,
     // tip: mesaj türü; fn(veri, ntfyMesajı) karşı taraftan gelince çağrılır; open: her yeni bağlantıda çağrılır
     on: function (tip, fn, open) { handlers[tip] = fn; if (open) opens.push(open); }
   };

@@ -291,22 +291,11 @@
     app.innerHTML = h + '</div>' + tabbar();
   };
 
+  // Planlar ve 2027 dilekleri ortak.js içinde; iki telefon aynı listeyi görür
   R.todo = function () {
-    var list = (C.yapilacaklar || []).map(function (t, i) { return { id: "c" + i, t: t }; })
-      .concat(state.added.map(function (t, i) { return { id: "a" + i, t: t }; }));
-    var h = '<h1 class="page-title">Birlikte yapacaklarımız</h1><p class="page-sub">Kavuştuğumuzda yapacaklarımız. Sen de ekle!</p><div class="card fade">';
-    list.forEach(function (x) {
-      var d = state.todos[x.id];
-      h += '<div class="todo' + (d ? " done" : "") + '"><button data-t="' + x.id + '" aria-label="İşaretle">' + (d ? "✓" : "") + '</button><span>' + esc(x.t) + '</span></div>';
-    });
-    h += '<div class="add"><input id="new" placeholder="Bir fikir ekle…" maxlength="80"><button id="addb" aria-label="Ekle">+</button></div></div>';
-    app.innerHTML = h + tabbar();
-    app.querySelectorAll("[data-t]").forEach(function (b) {
-      b.onclick = function () { state.todos[b.dataset.t] = !state.todos[b.dataset.t]; save(); showTab("todo"); };
-    });
-    function add() { var v = app.querySelector("#new").value.trim(); if (v) { state.added.push(v); save(); showTab("todo"); } }
-    app.querySelector("#addb").onclick = add;
-    app.querySelector("#new").onkeydown = function (e) { if (e.key === "Enter") add(); };
+    app.innerHTML = '<h1 class="page-title">Planlarımız</h1><p class="page-sub">Dileklerimiz ve birlikte yapacaklarımız 💫</p>' +
+      '<div id="dilek"></div><div class="sec">Birlikte yapacaklarımız</div><div id="plan"></div>' + tabbar();
+    if (window.ORTAK) ORTAK.paint();
   };
 
   // ---------- Sürpriz: kazı-kazan kuponlar ve oyun ----------
@@ -468,6 +457,18 @@
 
   // Sayaç her dakika yenilenir
   setInterval(function () { if (C && tab === "home" && !app.querySelector(".paper") && !/^(TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName)) { R.home(); bindTabs(); } }, 60000);
+
+  // Uygulama öne geldiğinde veya gün değiştiğinde ekranı tazele (tarih, günün notu, çark vb. güncel kalsın)
+  function tazele() {
+    if (!C || document.visibilityState !== "visible") return;
+    if (app.querySelector(".paper") || /^(TEXTAREA|INPUT)$/.test((document.activeElement || {}).tagName)) return;
+    R[tab](); bindTabs();
+  }
+  document.addEventListener("visibilitychange", tazele);
+  window.addEventListener("focus", tazele);
+  // Gün dönümünü yakala: gün anahtarı değişince tazele
+  var _gun = todayKey();
+  setInterval(function () { var t = todayKey(); if (t !== _gun) { _gun = t; tazele(); } }, 30000);
 
   if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(function () {});
 })();

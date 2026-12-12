@@ -489,3 +489,62 @@ body.t-gece .k-tag.on { background: #4a3a1c; color: #ffd27a; }
 body.t-gece .write input, body.t-gece .write textarea, body.t-gece .mail, body.t-gece .zarf-chips button { background: var(--card); color: var(--text); border-color: var(--line); }
 body.t-gece .seg { background: #3a2442; }
 body.t-gece .mail.new { background: #3d2140; border-color: #ff8fb1; }
+
+/* ================= 2027 dileklerimiz ve ortak planlar (2026-12-12) ================= */
+.w27 { position: relative; overflow: hidden; border-radius: var(--radius); padding: 22px 16px 18px; margin-bottom: 12px; color: #fbeff5;
+  background: radial-gradient(120% 70% at 50% 0%, #6b2f6e 0%, #3a1a47 45%, #1c1030 100%); box-shadow: 0 14px 34px rgba(58, 26, 71, .35); }
+.w27-sky { position: absolute; inset: 0; pointer-events: none; opacity: .9;
+  background: radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 28% 8%, #fffc 50%, transparent 51%),
+    radial-gradient(2px 2px at 82% 14%, #ffe9a8 50%, transparent 51%), radial-gradient(1px 1px at 66% 30%, #fffa 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 90% 46%, #fff9 50%, transparent 51%), radial-gradient(1px 1px at 8% 52%, #fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 46% 22%, #fff9 50%, transparent 51%); animation: w27tw 5s ease-in-out infinite alternate; }
+@keyframes w27tw { from { opacity: .55; } to { opacity: 1; } }
+.w27 > *:not(.w27-sky) { position: relative; }
+.w27-head { text-align: center; }
+.w27-head small { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #ffd98a; background: rgba(255, 217, 138, .12);
+  border: 1px solid rgba(255, 217, 138, .3); padding: 3px 10px; border-radius: 999px; }
+.w27-head b { display: block; font-size: 56px; line-height: 1; margin-top: 6px;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffd36b 55%, #e9a93b 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(255, 200, 90, .35)); }
+.w27-head span { display: block; font-family: "Dancing Script", cursive; font-size: 26px; font-weight: 700; color: #ffc6da; margin-top: -2px; }
+.w27-head p { margin: 4px 0 0; font-size: 13px; color: #d9bfd0; }
+.w27-bar { display: flex; align-items: center; gap: 10px; margin: 14px 2px 4px; }
+.w27-bar i { flex: 1; height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.w27-bar em { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffd36b, #ff9ab8); transition: width .6s; }
+.w27-bar small { font-size: 12px; color: #ffd98a; font-weight: 700; white-space: nowrap; }
+.w27-cols { display: grid; gap: 12px; margin-top: 12px; }
+@media (min-width: 560px) { .w27-cols { grid-template-columns: 1fr 1fr; } }
+.w27-cols section { min-width: 0; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .1); border-radius: 18px; padding: 12px; }
+.w27-cols h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 800; color: #fff; }
+.w27-cols h3 em { margin-left: auto; font-style: normal; font-size: 12px; color: #ffd98a; background: rgba(255, 217, 138, .14); padding: 1px 8px; border-radius: 99px; }
+.w-dot { width: 9px; height: 9px; border-radius: 50%; background: #9fd3ff; box-shadow: 0 0 8px #9fd3ff; flex: none; }
+.w-dot.me { background: #ff9ab8; box-shadow: 0 0 8px #ff9ab8; }
+.w-empty { margin: 4px 0; font-size: 13px; color: #cfb3c4; }
+.wish { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: start; padding: 10px; border-radius: 14px; margin-bottom: 8px;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .08); animation: wishIn .4s ease both; }
+@keyframes wishIn { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+.wish:last-child { margin-bottom: 0; }
+.w-emo { font-size: 22px; line-height: 1.2; filter: drop-shadow(0 0 6px rgba(255, 220, 140, .45)); }
+.wish p { margin: 0; font-size: 15px; line-height: 1.4; color: #fff6fa; overflow-wrap: anywhere; }
+.w-act { grid-column: 2; display: flex; gap: 6px; align-items: center; }
+.w-act button { border: 1px solid rgba(255, 255, 255, .18); background: transparent; color: #e6cdda; border-radius: 99px; font: 700 12px Nunito, sans-serif; padding: 4px 10px; }
+.w-act .w-del { margin-left: auto; padding: 4px 9px; }
+.w-act .w-del.ask { background: #e2557e; border-color: #e2557e; color: #fff; }
+.wish.done { background: linear-gradient(135deg, rgba(255, 211, 107, .22), rgba(255, 154, 184, .16)); border-color: rgba(255, 211, 107, .45); }
+.wish.done .w-ok { background: #ffd36b; border-color: #ffd36b; color: #4a2b18; }
+.w27-add { margin-top: 14px; }
+.w-emos { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.w-emos::-webkit-scrollbar { display: none; }
+.w-emos button { flex: none; width: 38px; height: 38px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06); font-size: 18px; }
+.w-emos button.on { background: rgba(255, 211, 107, .25); border-color: #ffd36b; }
+.w27-add textarea { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; border-radius: 16px; resize: none; outline: none;
+  border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .08); color: #fff; font: 600 15px Nunito, sans-serif; }
+.w27-add textarea::placeholder { color: #bfa3b5; }
+.w27-add textarea:focus { border-color: #ffd36b; }
+.w27-add .btn { margin-top: 10px; background: linear-gradient(135deg, #ffd36b, #f5a04a); color: #3d2414; box-shadow: 0 8px 20px rgba(245, 160, 74, .3); }
+.todo span { flex: 1; min-width: 0; }
+.t-who { display: block; font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+.todo .t-del { width: auto; height: auto; border: none; background: transparent; color: var(--muted); font-size: 13px; padding: 4px 6px; border-radius: 99px; }
+.todo .t-del.ask { background: #e2557e; color: #fff; padding: 4px 10px; }
+body.t-gece .todo .t-del { background: transparent; }
+body.t-gece .todo .t-del.ask { background: #e2557e; }
